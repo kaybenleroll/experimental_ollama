@@ -1,0 +1,46 @@
+version: "3.9"
+
+x-ollama-base: &ollama_template
+  build:
+    context: .
+    dockerfile: docker/ollama.Dockerfile
+  restart: unless-stopped
+
+services:
+  ollama:
+    <<: *ollama_template
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  dev:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+      args:
+        USER: ${DEV_USER:-dev}
+        UID: ${DEV_UID:-1000}
+        GID: ${DEV_GID:-1000}
+    container_name: devshell
+    working_dir: /workspace
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - ./:/workspace
+    depends_on:
+      - ollama
+    command: sleep infinity
+
+volumes:
+  ollama_data:
+    driver: local
